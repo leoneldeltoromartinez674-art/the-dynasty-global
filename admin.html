@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>The Dynasty Global · Admin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<style>
+:root{--bg:#02030c;--ink:#eef0ff;--mut:#a9b0e6;--cy:#56d0ff;--pu:#9b4dff;--card:rgba(20,24,60,.7)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--ink);font:15px system-ui,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+background:radial-gradient(ellipse 60% 40% at 10% 100%,rgba(59,130,255,.4),transparent),radial-gradient(ellipse 60% 40% at 90% 100%,rgba(155,77,255,.45),transparent),var(--bg)}
+.w{max-width:760px;margin:0 auto;padding:16px}h1{font-size:22px;margin:0 0 12px}
+input,select,button{font:inherit;color:var(--ink);background:#0c1030;border:1px solid rgba(110,190,255,.45);border-radius:10px;padding:10px 12px}
+button{cursor:pointer;background:linear-gradient(90deg,#3b82ff,#9b4dff);border:0;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.row input{flex:1;min-width:140px}
+.st{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.st div{background:var(--card);border:1px solid rgba(110,190,255,.3);border-radius:12px;padding:10px;text-align:center}
+.st b{display:block;font-size:20px;color:var(--cy)}.st span{font-size:12px;color:var(--mut)}
+.o{background:var(--card);border:1px solid rgba(110,190,255,.3);border-radius:14px;padding:12px;margin-bottom:10px}
+.o h3{margin:0 0 4px;font-size:16px}.o p{margin:2px 0;color:var(--mut);font-size:13px;word-break:break-word}
+.o .f{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.o a{color:var(--cy)}
+.ch button{background:#0c1030;border:1px solid rgba(110,190,255,.45);padding:6px 12px;font-weight:400}.ch button.on{background:linear-gradient(90deg,#3b82ff,#9b4dff);border:0}
+#err{color:#ff8a8a;min-height:18px}
+</style></head><body><div class="w">
+<h1>👑 Panel de administración</h1>
+<div id="lg"><div class="row"><input id="k" type="password" placeholder="Clave de administrador" autocomplete="current-password"><button id="go">Entrar</button></div><div id="err"></div></div>
+<div id="ap" hidden>
+<div class="st"><div><b id="n0">0</b><span>Total</span></div><div><b id="n1">0</b><span>Pendientes</span></div><div><b id="n2">0</b><span>Entregadas</span></div><div><b id="n3">$0</b><span>Vendido</span></div></div>
+<div class="row ch" id="ch"></div>
+<div class="row"><input id="q" placeholder="Buscar usuario, juego, ID…"><button id="rf">Actualizar</button><button id="cv">CSV</button><button id="ex">Salir</button></div>
+<div id="ls"></div></div></div>
+<script>
+var $=function(i){return document.getElementById(i)},ST=['Pendiente','En proceso','Entregada','Cancelada'],D=[],F='Todos',K='';
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function api(m,b){return fetch('/api/orders',{method:m,headers:{'content-type':'application/json','x-admin-key':K},body:b?JSON.stringify(b):undefined}).then(function(r){if(r.status==401)throw new Error('auth');if(!r.ok)throw new Error('http');return r.json()})}
+function load(){return api('GET').then(function(d){D=d;draw()})}
+function draw(){
+ var q=$('q').value.toLowerCase(),t=0;D.forEach(function(o){if(o.status=='Entregada')t+=parseFloat(String(o.total).replace(/[^\d.]/g,''))||0});
+ $('n0').textContent=D.length;$('n1').textContent=D.filter(function(o){return o.status=='Pendiente'}).length;
+ $('n2').textContent=D.filter(function(o){return o.status=='Entregada'}).length;$('n3').textContent='$'+t.toFixed(2);
+ $('ch').innerHTML=['Todos'].concat(ST).map(function(s){return'<button data-f="'+s+'" class="'+(s==F?'on':'')+'">'+s+'</button>'}).join('');
+ var L=D.filter(function(o){return(F=='Todos'||o.status==F)&&JSON.stringify(o).toLowerCase().indexOf(q)>-1});
+ $('ls').innerHTML=L.length?L.map(function(o){var tel=String(o.tel).replace(/\D/g,'');
+  return'<div class="o"><h3>'+esc(o.game)+' · '+esc(o.pack)+'</h3><p>'+esc(o.id)+' · '+new Date(o.date).toLocaleString('es')+'</p><p>Usuario: '+esc(o.user)+' · Total: '+esc(o.total)+'</p><p>'+esc(o.data)+'</p>'
+  +'<div class="f"><select data-id="'+esc(o.id)+'">'+ST.map(function(s){return'<option'+(s==o.status?' selected':'')+'>'+s+'</option>'}).join('')+'</select>'+(tel?'<a href="https://wa.me/'+tel+'" target="_blank" rel="noopener">WhatsApp</a>':'')+'</div></div>'}).join(''):'<p style="color:#a9b0e6">Sin pedidos.</p>'}
+$('ch').onclick=function(e){if(e.target.dataset.f){F=e.target.dataset.f;draw()}};
+$('q').oninput=draw;$('rf').onclick=function(){load()};
+$('ls').onchange=function(e){var s=e.target;if(s.dataset.id)api('PATCH',{id:s.dataset.id,status:s.value}).then(load).catch(function(){alert('No se pudo cambiar')})};
+$('cv').onclick=function(){var c=[['id','fecha','usuario','juego','paquete','datos','total','tel','estado']].concat(D.map(function(o){return[o.id,o.date,o.user,o.game,o.pack,o.data,o.total,o.tel,o.status]}));
+ var s=c.map(function(r){return r.map(function(v){v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\n');
+ var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+s],{type:'text/csv'}));a.download='pedidos.csv';a.click()};
+function enter(){$('lg').hidden=true;$('ap').hidden=false}
+$('ex').onclick=function(){try{sessionStorage.removeItem('dgk')}catch(e){}location.reload()};
+$('go').onclick=function(){K=$('k').value;api('GET').then(function(d){D=d;try{sessionStorage.setItem('dgk',K)}catch(e){}enter();draw()}).catch(function(e){$('err').textContent=e.message=='auth'?'Clave incorrecta.':'No se pudo conectar con el servidor.'})};
+$('k').onkeydown=function(e){if(e.key=='Enter')$('go').click()};
+try{K=sessionStorage.getItem('dgk')||'';if(K)load().then(enter).catch(function(){K=''})}catch(e){}
+</script></body></html>
